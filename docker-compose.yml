@@ -1,0 +1,43 @@
+services:
+  tweety-postgres:
+    image: postgres:16
+    container_name: tweety-postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: localdev
+      POSTGRES_DB: tweety
+    ports:
+      - "5433:5432"   # host:container (avoid clashing with any local 5432)
+    networks:
+      - tweety-network
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+
+  tweety-x-backend:
+    container_name: tweety-x-backend
+    build:
+      context: ..
+      dockerfile: ./tweety-x-backend/Dockerfile
+    networks:
+      - tweety-network
+    depends_on:
+      tweety-postgres:
+        condition: service_healthy
+    ports:
+      - "11000:11000"   # expose API to your host for the extension
+    volumes:
+      - ..:/app         # live-mount your repo
+      - gocache:/go     # speed up module/cache
+
+volumes:
+  gocache:
+
+networks:
+  tweety-network:
+    driver: bridge
